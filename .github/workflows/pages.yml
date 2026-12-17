@@ -1,0 +1,67 @@
+name: Home page
+
+# Builds https://dot-buddy.github.io/ from the READMEs in doldoldol21/dot-buddy (its scripts/site.py) and publishes it.
+# This repo only reads that one, so neither needs a key for the other. It looks every hour and publishes only when something changed;
+# to publish right away: gh workflow run pages.yml -R dot-buddy/dot-buddy.github.io
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.build.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: doldoldol21/dot-buddy
+          persist-credentials: false
+      # The brand's colours (design/brand.json in the characters repo)
+      - uses: actions/checkout@v7
+        with:
+          repository: dot-buddy/characters
+          path: .characters
+          sparse-checkout: design/brand.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - id: build
+        name: Build the page if its sources changed
+        run: |
+          now=$(cat README.md README.ko.md EVENTS.md EVENTS.ko.md scripts/site.py .characters/design/brand.json <(git ls-tree -r HEAD docs) | sha256sum | cut -c1-64)
+          live=$(curl -sf https://dot-buddy.github.io/source.txt || true)
+          if [ "$EVENT" = schedule ] && [ "$now" = "$live" ]; then echo "nothing changed"; exit 0; fi
+          python3 scripts/site.py _site
+          echo "$now" > _site/source.txt
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+      - if: steps.build.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
