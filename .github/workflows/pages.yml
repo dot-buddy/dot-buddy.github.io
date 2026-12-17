@@ -1,6 +1,6 @@
 name: Home page
 
-# Builds https://dot-buddy.github.io/ from the READMEs in doldoldol21/dot-buddy (its scripts/site.py) and publishes it.
+# Builds https://dot-buddy.github.io/ from the READMEs in dot-buddy/dot-buddy (its scripts/site.py) and publishes it.
 # This repo only reads that one, so neither needs a key for the other. It looks every hour and publishes only when something changed;
 # to publish right away: gh workflow run pages.yml -R dot-buddy/dot-buddy.github.io
 on:
@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          repository: doldoldol21/dot-buddy
+          repository: dot-buddy/dot-buddy
           persist-credentials: false
       # The brand's colours (design/brand.json in the characters repo)
       - uses: actions/checkout@v7
