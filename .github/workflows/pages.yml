@@ -1,7 +1,8 @@
 name: Home page
 
 # Builds https://dot-buddy.github.io/ from the READMEs in dot-buddy/dot-buddy (its scripts/site.py) and publishes it.
-# This repo only reads that one, so neither needs a key for the other. It looks every hour and publishes only when something changed;
+# The top bar, footer and styles every Dot Buddy page shares come from design/site/ in dot-buddy/characters.
+# This repo only reads those two, so none of them needs a key for another. It looks every hour and publishes only when something changed;
 # to publish right away: gh workflow run pages.yml -R dot-buddy/dot-buddy.github.io
 on:
   push:
@@ -27,18 +28,20 @@ jobs:
         with:
           repository: dot-buddy/dot-buddy
           persist-credentials: false
-      # The brand's colours (design/brand.json in the characters repo)
+      # The parts every Dot Buddy page shares, and the colours they use
       - uses: actions/checkout@v7
         with:
           repository: dot-buddy/characters
           path: .characters
-          sparse-checkout: design/brand.json
+          sparse-checkout: |
+            design/site
+            design/tokens/dist
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - id: build
         name: Build the page if its sources changed
         run: |
-          now=$(cat README.md README.ko.md EVENTS.md EVENTS.ko.md scripts/site.py .characters/design/brand.json <(git ls-tree -r HEAD docs) | sha256sum | cut -c1-64)
+          now=$(cat README.md README.ko.md EVENTS.md EVENTS.ko.md scripts/site.py <(git ls-tree -r HEAD docs) <(git -C .characters ls-tree -r HEAD design/site design/tokens/dist) | sha256sum | cut -c1-64)
           live=$(curl -sf https://dot-buddy.github.io/source.txt || true)
           if [ "$EVENT" = schedule ] && [ "$now" = "$live" ]; then echo "nothing changed"; exit 0; fi
           python3 scripts/site.py _site
